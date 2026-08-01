@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RedForge Report — {{ findings.target }}</title>
+<style>
+  :root {
+    --high: #d9534f; --medium: #f0ad4e; --low: #5bc0de; --info: #6c757d;
+    --bg: #0f172a; --panel: #ffffff; --text: #1e293b;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; background: #f4f6f9; color: var(--text); }
+  header { background: var(--bg); color: white; padding: 40px; }
+  header h1 { margin: 0 0 6px 0; font-size: 28px; }
+  header p { margin: 0; color: #94a3b8; }
+  .container { max-width: 960px; margin: -20px auto 40px auto; padding: 0 20px; }
+  .card { background: var(--panel); border-radius: 10px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .card h2 { margin-top: 0; border-bottom: 2px solid #eee; padding-bottom: 10px; font-size: 20px; }
+  .summary-grid { display: flex; gap: 12px; flex-wrap: wrap; }
+  .summary-box { flex: 1; min-width: 120px; border-radius: 8px; padding: 16px; color: white; text-align: center; }
+  .summary-box .count { font-size: 28px; font-weight: bold; display: block; }
+  .high { background: var(--high); } .medium { background: var(--medium); }
+  .low { background: var(--low); } .info { background: var(--info); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; font-size: 14px; }
+  th { background: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; color: white; }
+  .tag-missing { background: var(--low); }
+  .tag-advisory { background: var(--high); }
+  .empty { color: #94a3b8; font-style: italic; }
+  footer { text-align: center; color: #94a3b8; font-size: 12px; padding: 20px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>RedForge Security Assessment</h1>
+  <p>Target: {{ findings.target }} &nbsp;|&nbsp; Generated: {{ generated_at }}</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>Executive Summary</h2>
+    <div class="summary-grid">
+      {% for level in severity_order %}
+      <div class="summary-box {{ level }}">
+        <span class="count">{{ severity.get(level, 0) }}</span>
+        {{ level | capitalize }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if findings.recon %}
+  <div class="card">
+    <h2>Reconnaissance</h2>
+    <p><strong>Resolved IP:</strong> {{ findings.recon.resolved_ip }}</p>
+
+    <h3>Open Ports</h3>
+    {% if findings.recon.open_ports %}
+    <table>
+      <tr><th>Port</th><th>Banner</th></tr>
+      {% for p in findings.recon.open_ports %}
+      <tr><td>{{ p.port }}</td><td>{{ p.banner or "—" }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No open ports found in scanned range.</p>{% endif %}
+
+    <h3>Subdomains</h3>
+    {% if findings.recon.subdomains %}
+    <table>
+      <tr><th>Subdomain</th><th>IP</th></tr>
+      {% for s in findings.recon.subdomains %}
+      <tr><td>{{ s.subdomain }}</td><td>{{ s.ip }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No subdomains discovered.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if findings.vulnerabilities %}
+  <div class="card">
+    <h2>Vulnerability Findings</h2>
+
+    <h3>Missing Security Headers</h3>
+    {% if findings.vulnerabilities.headers.missing_headers %}
+    <p>
+      {% for h in findings.vulnerabilities.headers.missing_headers %}
+      <span class="badge tag-missing">{{ h }}</span>
+      {% endfor %}
+    </p>
+    {% else %}<p class="empty">All checked security headers present.</p>{% endif %}
+
+    <h3>Exposed Paths</h3>
+    {% if findings.vulnerabilities.exposed_paths %}
+    <table>
+      <tr><th>Path</th><th>Status</th><th>URL</th></tr>
+      {% for e in findings.vulnerabilities.exposed_paths %}
+      <tr><td>{{ e.path }}</td><td>{{ e.status }}</td><td>{{ e.url }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No commonly exposed paths found.</p>{% endif %}
+
+    <h3>Banner-Based Advisories</h3>
+    {% if findings.vulnerabilities.banner_advisories %}
+    <table>
+      <tr><th>Port</th><th>Banner</th><th>Advisory</th></tr>
+      {% for a in findings.vulnerabilities.banner_advisories %}
+      <tr><td>{{ a.port }}</td><td>{{ a.banner }}</td><td><span class="badge tag-advisory">{{ a.advisory }}</span></td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No outdated-version advisories matched.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if findings.cve_matches %}
+  <div class="card">
+    <h2>Live CVE Matches (NVD)</h2>
+    <table>
+      <tr><th>CVE ID</th><th>Port</th><th>Severity</th><th>CVSS</th><th>Description</th></tr>
+      {% for c in findings.cve_matches %}
+      <tr>
+        <td><a href="https://nvd.nist.gov/vuln/detail/{{ c.cve_id }}" target="_blank">{{ c.cve_id }}</a></td>
+        <td>{{ c.port }}</td>
+        <td>{{ c.severity }}</td>
+        <td>{{ c.cvss_score }}</td>
+        <td>{{ c.description[:160] }}{% if c.description|length > 160 %}...{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  {% if findings.plugins %}
+  <div class="card">
+    <h2>Plugin Results</h2>
+    {% for name, result in findings.plugins.items() %}
+    <h3>{{ name }}</h3>
+    {% if result.error %}
+      <p class="empty">Error: {{ result.error }}</p>
+    {% else %}
+      <p>{{ result.summary }}</p>
+      {% if result.data %}
+      <table>
+        {% for k, v in result.data.items() %}
+        <tr><th>{{ k }}</th><td>{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Remediation Notes</h2>
+    <ul>
+      <li>Add missing HTTP security headers (CSP, HSTS, X-Frame-Options) at the web server / reverse proxy level.</li>
+      <li>Restrict or remove publicly exposed sensitive paths (.git, .env, backups).</li>
+      <li>Patch or upgrade services flagged in banner advisories; confirm actual version via vendor changelog before assuming vulnerability.</li>
+      <li>Review discovered subdomains for unused/forgotten assets (shadow IT risk).</li>
+    </ul>
+  </div>
+
+</div>
+
+<footer>Generated by RedForge — for authorized security testing only.</footer>
+</body>
+</html>

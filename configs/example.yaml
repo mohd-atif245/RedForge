@@ -1,0 +1,9 @@
+# Example RedForge config (for reference / future CLI --config support)
+target: example.com
+ports: "1-1024"
+plugins:
+  - tech_stack
+  - ssl_check
+output:
+  dir: reports
+  format: both   # html | pdf | both

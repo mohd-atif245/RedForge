@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments
+venv/
+env/
+.venv/
+ENV/
+
+# RedForge output (reports contain scan results — don't commit real scan data)
+reports/
+*.html
+*.pdf
+!templates/report.html.j2
+
+# CVE/NVD local cache
+*.sqlite
+*.sqlite3
+*.db
+
+# Logs
+*.log
+
+# Env / secrets (NVD API key etc.)
+.env
+*.env.local
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
